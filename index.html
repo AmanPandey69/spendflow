@@ -7029,11 +7029,11 @@ movie 800 take back Rahul 600" class="w-full px-3 py-2 text-sm bg-slate-50 dark:
       ['Transport', ['uber', 'ola', 'rapido', 'cab', 'auto', 'metro', 'bus', 'train', 'irctc', 'taxi', 'namma yatri', 'ride']],
       ['Rent & Bills', ['rent', 'electricity', 'bescom', 'water bill', 'gas', 'cylinder', 'maintenance', 'wifi', 'broadband', 'bill', 'society']],
       ['Phone & Internet', ['recharge', 'jio', 'airtel', 'vodafone', 'postpaid', 'prepaid', 'data pack', 'mobile bill']],
-      ['Entertainment', ['netflix', 'prime', 'hotstar', 'spotify', 'youtube', 'movie', 'bookmyshow', 'pvr', 'inox', 'game', 'subscription', 'concert']],
+      ['Entertainment', ['netflix', 'prime', 'hotstar', 'spotify', 'youtube', 'movie', 'bookmyshow', 'pvr', 'inox', 'game', 'subscription', 'concert', 'openai', 'chatgpt', 'icloud', 'google one', 'autopay']],
       ['Clothing', ['shirt', 'tshirt', 't-shirt', 'jeans', 'shoes', 'clothes', 'myntra', 'ajio', 'zara', 'kurta', 'dress', 'trousers', 'sneakers']],
       ['Personal Care', ['salon', 'haircut', 'hair cut', 'grooming', 'spa', 'shaving', 'beard', 'skincare', 'nykaa', 'cosmetics', 'facial', 'parlour', 'parlor']],
       ['Fitness', ['gym', 'cult', 'yoga', 'protein', 'badminton', 'cricket', 'sports', 'swimming', 'fitness']],
-      ['Education', ['course', 'udemy', 'coursera', 'book', 'books', 'tuition', 'class', 'stationery']],
+      ['Education', ['course', 'udemy', 'coursera', 'book', 'books', 'tuition', 'class', 'stationery', 'exam', 'exams']],
       ['Gifts', ['gift', 'birthday', 'wedding', 'present', 'anniversary']],
       ['Home & Maid', ['maid', 'cook', 'cleaner', 'plumber', 'electrician', 'repair', 'laundry', 'ironing', 'carpenter', 'urban company', 'pest control']],
       ['Fees & Charges', ['bank charge', 'charge', 'charges', 'penalty', 'fine', 'bounce', 'late fee', 'interest', 'processing fee', 'annual fee']],
@@ -7115,7 +7115,30 @@ movie 800 take back Rahul 600" class="w-full px-3 py-2 text-sm bg-slate-50 dark:
       return { amount: bestV, rest: work.replace(best[0], ' ') };
     }
 
+    // Understands lists written as small blocks, e.g.
+    //   Type of expense: Food & Snacks / Original name: Kulfi (Rajesh) / Bank account name: ICICI Bank 3314 / Money: ₹120 / Date: 25/11/2026
+    function taNormalizeBlocks(text) {
+      if (!/^\s*(?:original name|money)\s*:/im.test(text)) return text;
+      return text.split(/\n\s*\n/).map(block => {
+        const f = {};
+        block.split(/\r?\n/).forEach(l => { const m = l.match(/^\s*([A-Za-z ]+?)\s*:\s*(.*)$/); if (m) f[m[1].trim().toLowerCase()] = m[2].trim(); });
+        if (!f['original name'] && !f['money']) return block;
+        const name = f['original name'] || f['type of expense'] || 'Expense';
+        const money = f['money'] || '';
+        const type = f['type of expense'] || '';
+        if (/^\s*\+/.test(money) || /credited|received|refund/i.test(type + ' ' + name)) return `Money received, not an expense: ${name}`;
+        const bank = (f['bank account name'] || '').replace(/\d+/g, '').trim();   // drop the last digits of the account number
+        let tag = '';
+        if (taGuessCategory(name.toLowerCase()) === 'Miscellaneous') {
+          const g = taGuessCategory(type.toLowerCase());
+          if (g !== 'Miscellaneous') tag = '#' + g.toLowerCase().replace(/[^a-z]/g, '');
+        }
+        return `${name} ${money} ${bank} ${f['date'] || ''} ${tag}`.replace(/\s+/g, ' ').trim();
+      }).join('\n');
+    }
+
     function taSplitText(text) {
+      text = taNormalizeBlocks(text);
       const lines = [];
       text.split(/\r?\n|;|•|\|/).forEach(l => {
         const t = l.trim();
@@ -7210,7 +7233,10 @@ movie 800 take back Rahul 600" class="w-full px-3 py-2 text-sm bg-slate-50 dark:
 
       // which account
       const low = work.toLowerCase();
-      const hasCard = /(^|[^a-z0-9])(cc|card|credit)($|[^a-z0-9])/.test(low);
+      const hasCard = /(^|[^a-z0-9])(cc|credit)($|[^a-z0-9])/.test(low)
+        || /(^|[^a-z0-9])(amazon|pay|icici|kotak|baroda|bob|hdfc|sbi|axis)\s+card($|[^a-z0-9])/.test(low)
+        || /(^|[^a-z0-9])(by|on|with|via|using)\s+(my\s+)?card($|[^a-z0-9])/.test(low)
+        || /(^|[^a-z0-9])card\s*$/.test(low);
       let best = null;
       accounts.forEach(acc => {
         const hits = acc.words.filter(w => taHas(low, w));
@@ -7223,9 +7249,9 @@ movie 800 take back Rahul 600" class="w-full px-3 py-2 text-sm bg-slate-50 dark:
       else if (best) { accountKey = best.acc.key; best.hits.forEach(w => { work = work.replace(new RegExp('(^|[^A-Za-z0-9])' + taEsc(w) + '(?![A-Za-z0-9])', 'i'), ' '); }); }
       else if (hasCard && appData.creditCards[0]) accountKey = 'card:' + appData.creditCards[0].id;
       else accountKey = 'bank:' + getPrimaryBankId();
-      work = work.replace(/(^|[^A-Za-z0-9])(cc|credit card|card|upi)(?![A-Za-z0-9])/gi, ' ');
+      work = work.replace(hasCard ? /(^|[^A-Za-z0-9])(cc|credit card|card|upi)(?![A-Za-z0-9])/gi : /(^|[^A-Za-z0-9])upi(?![A-Za-z0-9])/gi, ' ');
       if (best) {
-        work = work.replace(/(^|[^A-Za-z0-9])bank(?![A-Za-z0-9])/gi, ' ');
+        work = work.replace(/(^|[^A-Za-z0-9])(bank|mahindra)(?![A-Za-z0-9])/gi, ' ');
         if (best.acc.kind === 'card') work = work.replace(/(^|[^A-Za-z0-9])pay(?![A-Za-z0-9])/gi, ' ');
       }
 
@@ -7287,7 +7313,7 @@ movie 800 take back Rahul 600" class="w-full px-3 py-2 text-sm bg-slate-50 dark:
           </div>
           <p class="text-[10px] text-slate-400 dark:text-slate-500 truncate">From: ${escapeHtml(r.raw)}</p>
         </div>`).join('') +
-        (taSkipped.length ? `<div class="rounded-xl bg-slate-50 dark:bg-slate-800/50 border border-dashed border-slate-300 dark:border-slate-600 p-3"><p class="text-[11px] font-semibold text-slate-600 dark:text-slate-300">Could not find an amount in:</p>${taSkipped.map(s => `<p class="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">• ${escapeHtml(s)}</p>`).join('')}</div>` : '');
+        (taSkipped.length ? `<div class="rounded-xl bg-slate-50 dark:bg-slate-800/50 border border-dashed border-slate-300 dark:border-slate-600 p-3"><p class="text-[11px] font-semibold text-slate-600 dark:text-slate-300">Not added (money received, or no clear amount):</p>${taSkipped.map(s => `<p class="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">• ${escapeHtml(s)}</p>`).join('')}</div>` : '');
       updateTextAddButton();
     }
     function updateTextAddButton() {
@@ -7475,53 +7501,81 @@ movie 800 take back Rahul 600" class="w-full px-3 py-2 text-sm bg-slate-50 dark:
       return names;
     }
 
+    // long pastes are read in parts of about ten expenses, so one answer never runs out of room
+    function taChunks(text) {
+      const blocks = text.split(/\n\s*\n/).map(b => b.trim()).filter(Boolean);
+      const units = blocks.length > 1 ? blocks : text.split(/\r?\n/).map(l => l.trim()).filter(Boolean);
+      const chunks = [];
+      let cur = [], len = 0;
+      units.forEach(u => {
+        if (cur.length >= 10 || (cur.length && len + u.length > 1800)) { chunks.push(cur.join('\n\n')); cur = []; len = 0; }
+        cur.push(u); len += u.length;
+      });
+      if (cur.length) chunks.push(cur.join('\n\n'));
+      return chunks;
+    }
+
+    function taMapAi(expenses, categories) {
+      const keyByName = {};
+      appData.bankAccounts.forEach(b => { keyByName[b.name.toLowerCase()] = 'bank:' + b.id; });
+      appData.creditCards.forEach(c => { keyByName[c.name.toLowerCase()] = 'card:' + c.id; });
+      const known = new Set(categories);
+      return (expenses || []).map(e => ({
+        include: true,
+        desc: String(e.description || e.category || 'Expense'),
+        amount: Number(e.amount) || 0,
+        category: known.has(e.category) ? e.category : 'Miscellaneous',
+        accountKey: e.paidByPerson ? 'roommate' : (keyByName[String(e.account || '').toLowerCase()] || ('bank:' + getPrimaryBankId())),
+        upiApp: e.upiApp || '',
+        date: /^\d{4}-\d{2}-\d{2}$/.test(e.date || '') ? e.date : localDateStr(),
+        roommateName: e.paidByPerson || '',
+        splitCount: e.splitWays >= 2 ? e.splitWays : 0,
+        takeFrom: e.takeBackFrom || '',
+        takeAmount: Number(e.takeBackAmount) || 0,
+        raw: e.uncertain ? 'Read by AI. It was not sure about this one, please check.' : 'Read by AI, please check.'
+      })).filter(r => r.amount > 0);
+    }
+
     async function taReadWithAI() {
       const text = document.getElementById('ta-input').value.trim();
       const btn = document.getElementById('ta-read-ai');
       if (!text) { showToast('Paste or type your expenses first', 'error'); return; }
       if (!sb || !syncUser) { showToast('Sign in first (blue banner at the top) to use AI reading', 'error'); return; }
       const label = btn.textContent;
-      btn.disabled = true; btn.textContent = 'Reading…';
+      btn.disabled = true;
+      const rows = [], skipped = [];
+      let done = 0, problem = '';
+      const chunks = taChunks(text);
       try {
         const sess = await sb.auth.getSession();
         const token = sess && sess.data && sess.data.session ? sess.data.session.access_token : '';
         if (!token) { showToast('Your sign-in expired. Sign in again.', 'error'); return; }
         const categories = taCategoryNames();
-        const resp = await fetch('/api/parse-expenses', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + token },
-          body: JSON.stringify({ text, today: localDateStr(), categories, banks: appData.bankAccounts.map(b => b.name), cards: appData.creditCards.map(c => c.name) })
-        });
-        const out = await resp.json().catch(() => ({}));
-        if (!resp.ok) { showToast(out.message || 'AI reading is not available right now. Use "Read my text".', 'error'); return; }
-
-        const keyByName = {};
-        appData.bankAccounts.forEach(b => { keyByName[b.name.toLowerCase()] = 'bank:' + b.id; });
-        appData.creditCards.forEach(c => { keyByName[c.name.toLowerCase()] = 'card:' + c.id; });
-        const known = new Set(categories);
-        taRows = (out.expenses || []).map(e => ({
-          include: true,
-          desc: String(e.description || e.category || 'Expense'),
-          amount: Number(e.amount) || 0,
-          category: known.has(e.category) ? e.category : 'Miscellaneous',
-          accountKey: e.paidByPerson ? 'roommate' : (keyByName[String(e.account || '').toLowerCase()] || ('bank:' + getPrimaryBankId())),
-          upiApp: e.upiApp || '',
-          date: /^\d{4}-\d{2}-\d{2}$/.test(e.date || '') ? e.date : localDateStr(),
-          roommateName: e.paidByPerson || '',
-          splitCount: e.splitWays >= 2 ? e.splitWays : 0,
-          takeFrom: e.takeBackFrom || '',
-          takeAmount: Number(e.takeBackAmount) || 0,
-          raw: e.uncertain ? 'Read by AI. It was not sure about this one, please check.' : 'Read by AI, please check.'
-        })).filter(r => r.amount > 0);
-        taSkipped = Array.isArray(out.unreadable) ? out.unreadable : [];
-        renderTextAddResults();
-        if (!taRows.length) showToast(taSkipped.length ? 'The AI found no amounts. Write each expense like "swiggy 450".' : 'The AI found no expenses in that text', 'error');
+        for (let i = 0; i < chunks.length; i++) {
+          btn.textContent = chunks.length > 1 ? `Reading part ${i + 1} of ${chunks.length}…` : 'Reading…';
+          const resp = await fetch('/api/parse-expenses', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + token },
+            body: JSON.stringify({ text: chunks[i], today: localDateStr(), categories, banks: appData.bankAccounts.map(b => b.name), cards: appData.creditCards.map(c => c.name) })
+          });
+          const out = await resp.json().catch(() => ({}));
+          if (!resp.ok) { problem = out.message || 'AI reading is not available right now. Use "Read my text".'; break; }
+          rows.push(...taMapAi(out.expenses, categories));
+          skipped.push(...(Array.isArray(out.unreadable) ? out.unreadable : []));
+          done++;
+          if (out.truncated) problem = 'One answer was cut off, so a few lines may be missing. Please check the list.';
+        }
       } catch (err) {
         console.error(err);
-        showToast('Could not reach AI reading. Use "Read my text" for now.', 'error');
+        problem = 'Could not reach AI reading. Use "Read my text" for now.';
       } finally {
         btn.disabled = false; btn.textContent = label;
       }
+      if (done === 0) { if (problem) showToast(problem, 'error'); return; }
+      taRows = rows; taSkipped = skipped;
+      renderTextAddResults();
+      if (problem) showToast(done < chunks.length ? `Read ${done} of ${chunks.length} parts. ${problem}` : problem, 'error');
+      else if (!taRows.length) showToast(taSkipped.length ? 'The AI found no expenses to add. See the list below.' : 'The AI found no expenses in that text', 'error');
     }
     (function wireTextAddAI() {
       const b = document.getElementById('ta-read-ai');
