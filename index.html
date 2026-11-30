@@ -1733,7 +1733,7 @@
     <div class="bg-white dark:bg-slate-900 rounded-t-2xl sm:rounded-2xl border border-slate-200 dark:border-slate-800 w-full max-w-lg p-5 shadow-xl max-h-[92vh] overflow-y-auto space-y-3 text-slate-900 dark:text-slate-100">
       <div>
         <h3 id="ta-title" class="text-base font-bold text-slate-900 dark:text-white">Add expenses from text</h3>
-        <p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5 leading-relaxed">Type or paste one expense per line. The amount, category, bank, date, split and take-back are worked out for you. You check everything before it is saved.</p>
+        <p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5 leading-relaxed">Type or paste one expense per line (a #tag like #food or #transport sets the category). The amount, category, bank, date, split and take-back are worked out for you. You check everything before it is saved.</p>
       </div>
       <textarea id="ta-input" rows="6" placeholder="swiggy 450
 medicine apollo 230 kotak
@@ -7134,12 +7134,47 @@ movie 800 take back Rahul 600" class="w-full px-3 py-2 text-sm bg-slate-50 dark:
       return lines;
     }
 
+    // explicit category tags such as #food or #quickcommerce (what the screenshot prompt asks an AI to write)
+    const TA_TAGS = {
+      food: 'Food & Dining', dining: 'Food & Dining', fooddining: 'Food & Dining', restaurant: 'Food & Dining',
+      quickcommerce: 'Quick Commerce', quick: 'Quick Commerce',
+      groceries: 'Groceries', grocery: 'Groceries',
+      rent: 'Rent & Bills', bills: 'Rent & Bills', rentbills: 'Rent & Bills', utilities: 'Rent & Bills',
+      medical: 'Medical', medicine: 'Medical', medicines: 'Medical', health: 'Medical',
+      transport: 'Transport', travel: 'Transport', cab: 'Transport', commute: 'Transport',
+      fuel: 'Fuel & Vehicle', vehicle: 'Fuel & Vehicle', fuelvehicle: 'Fuel & Vehicle',
+      shopping: 'Shopping',
+      clothing: 'Clothing', clothes: 'Clothing', fashion: 'Clothing',
+      personalcare: 'Personal Care', grooming: 'Personal Care', care: 'Personal Care', salon: 'Personal Care',
+      fitness: 'Fitness', gym: 'Fitness', sports: 'Fitness',
+      entertainment: 'Entertainment', subscriptions: 'Entertainment', movies: 'Entertainment',
+      trips: 'Travel & Trips', trip: 'Travel & Trips', holiday: 'Travel & Trips', vacation: 'Travel & Trips', traveltrips: 'Travel & Trips',
+      education: 'Education', courses: 'Education',
+      gifts: 'Gifts', gift: 'Gifts',
+      phone: 'Phone & Internet', internet: 'Phone & Internet', recharge: 'Phone & Internet', phoneinternet: 'Phone & Internet',
+      home: 'Home & Maid', maid: 'Home & Maid', repairs: 'Home & Maid', homemaid: 'Home & Maid',
+      fees: 'Fees & Charges', charges: 'Fees & Charges', fine: 'Fees & Charges', feescharges: 'Fees & Charges',
+      misc: 'Miscellaneous', miscellaneous: 'Miscellaneous', other: 'Miscellaneous'
+    };
+    function taTagCategory(tag) {
+      const key = String(tag).toLowerCase().replace(/[^a-z]/g, '');
+      if (!key) return '';
+      const valid = new Set(taStandardCategories());
+      if (TA_TAGS[key] && valid.has(TA_TAGS[key])) return TA_TAGS[key];
+      // your own custom categories, written without spaces
+      const custom = Array.from(new Set(appData.transactions.map(t => canonCategory(t.category)))).find(c => c && c.toLowerCase().replace(/[^a-z]/g, '') === key);
+      return custom || '';
+    }
+
     function taParseLine(raw, accounts, today) {
       let t = raw.replace(/^\s*(?:[-•*]+|\d+[.)])\s+/, '').trim();
       if (!t) return null;
       let work = ' ' + t + ' ';
 
       const d = taDate(work, today); work = d.rest;
+
+      let tagCategory = '';
+      work = work.replace(/(^|\s)#([A-Za-z&_-]+)/g, (m0, pre, tag) => { const c = taTagCategory(tag); if (c && !tagCategory) tagCategory = c; return pre; });
 
       // split with N people
       let splitCount = 0, m;
@@ -7194,7 +7229,7 @@ movie 800 take back Rahul 600" class="w-full px-3 py-2 text-sm bg-slate-50 dark:
         if (best.acc.kind === 'card') work = work.replace(/(^|[^A-Za-z0-9])pay(?![A-Za-z0-9])/gi, ' ');
       }
 
-      const category = taGuessCategory((t).toLowerCase());
+      const category = tagCategory || taGuessCategory((t).toLowerCase());
       let desc = work.replace(/[₹]|\brs\.?\b|\binr\b/gi, ' ').replace(/\s+/g, ' ').replace(/^[\s\-–:,.]+|[\s\-–:,.]+$/g, '')
         .replace(/^(?:for|on|at|via|from|using|by|in|the|paid|spent)\s+/i, '').replace(/\s+(?:for|on|at|via|from|using|by|in|the|paid|spent)$/i, '').trim();
       if (!desc) desc = category === 'Miscellaneous' ? 'Expense' : category;
