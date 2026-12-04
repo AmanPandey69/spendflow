@@ -179,7 +179,7 @@
           <h2 class="text-sm font-bold text-slate-900 dark:text-white">👋 Welcome to SpendFlow</h2>
           <ol class="mt-2 space-y-1.5 text-xs text-slate-700 dark:text-slate-200 list-decimal list-inside">
             <li>Tap <strong>⚙️ Settings</strong> (top right). Rename your bank, type its balance, add your credit card.</li>
-            <li>Tap <strong>☁ Sign in</strong> and create your account, so your data is saved and works on your phone too.</li>
+            <li>Tap <strong>⋯ More</strong>, then <strong>☁️ Cloud sync</strong>, and create your account, so your data is saved and works on your phone too.</li>
             <li>Tap <strong>＋ Add</strong> to write your first expense.</li>
           </ol>
           <p class="mt-2 text-[11px] text-slate-500 dark:text-slate-400">Starting PIN is <strong>1234</strong>. Change it in Settings.</p>
@@ -6418,7 +6418,7 @@ Spotify 119 every month 12th ICICI" class="w-full px-3 py-2 text-sm bg-slate-50 
     }
     async function verifyLoginPassword(password) {
       if (!SYNC_ENABLED || !sb) throw new Error('The login service is still loading. Wait a few seconds and try again.');
-      if (!syncUser || !syncUser.email) throw new Error('Sign in first (tap ☁ at the top). Balance edits use the same password.');
+      if (!syncUser || !syncUser.email) throw new Error('Sign in first: tap More, then Cloud sync. Balance edits use the same password.');
       const res = await sb.auth.signInWithPassword({ email: syncUser.email, password });
       if (res.error) {
         if (isNetworkError(res.error)) throw new Error('No internet. Connect and try again.');
