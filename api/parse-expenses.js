@@ -268,7 +268,7 @@ module.exports = async function handler(req, res) {
   let parsed, salvaged = false;
   try { const p = parseModelJson(content, subsMode ? 'subscriptions' : 'expenses'); parsed = p.data; salvaged = p.salvaged; } catch (e) {
     const cut = finishReason === 'length';
-    console.error('parse-expenses: unreadable AI answer', { finishReason, head: String(content || '').slice(0, 200) });
+    console.error('parse-expenses: unreadable AI answer', { finishReason, length: String(content || '').length });
     return send(res, 502, {
       error: cut ? 'too_long' : 'bad_output',
       message: cut ? 'There was too much text for one go. Try fewer lines.' : 'The AI gave an unreadable answer. Try again or use "Read my text".',
