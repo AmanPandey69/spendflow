@@ -1125,7 +1125,7 @@
               <label class="block text-xs font-semibold text-slate-800 dark:text-slate-200">
                 Bank Accounts & Starting Balances
               </label>
-              <p class="text-[11px] text-slate-400 dark:text-slate-500">Kotak, ICICI, Bank of Baroda or custom accounts</p>
+              <p class="text-[11px] text-slate-400 dark:text-slate-500">Add every bank account you use</p>
             </div>
             <button type="button" id="add-bank-row-btn" class="text-xs font-medium text-emerald-600 dark:text-emerald-400 hover:underline">
               + Add Bank Account
@@ -1530,7 +1530,7 @@
           </div>
           <div>
             <label for="edit-tx-upi-app" class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">App / UPI Used</label>
-            <input type="text" id="edit-tx-upi-app" placeholder="e.g. GPay, Groww, Kotak App" class="w-full px-3 py-2 text-sm bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl text-slate-900 dark:text-white">
+            <input type="text" id="edit-tx-upi-app" placeholder="e.g. GPay, Groww, bank app" class="w-full px-3 py-2 text-sm bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl text-slate-900 dark:text-white">
           </div>
         </div>
 
@@ -1814,7 +1814,7 @@
     <div class="bg-white dark:bg-slate-900 rounded-t-2xl sm:rounded-2xl border border-slate-200 dark:border-slate-800 w-full max-w-lg p-5 shadow-xl max-h-[92vh] overflow-y-auto space-y-3 text-slate-900 dark:text-slate-100">
       <div>
         <h3 id="ta-title" class="text-base font-bold text-slate-900 dark:text-white">Add expenses from text</h3>
-        <p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5 leading-relaxed">Type or paste one expense per line (a #tag like #food or #transport sets the category). Money you received counts too: "received 1452 from Rashmi Kotak". The amount, category, bank, date, split and take-back are worked out for you. You check everything before it is saved.</p>
+        <p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5 leading-relaxed">Type or paste one expense per line (a #tag like #food or #transport sets the category). Money you received counts too: "received 1500 from Rahul". The amount, category, bank, date, split and take-back are worked out for you. You check everything before it is saved.</p>
       </div>
       <textarea id="ta-input" rows="6" placeholder="swiggy 450
 medicine apollo 230 kotak
@@ -4298,7 +4298,8 @@ Spotify 119 every month 12th ICICI" class="w-full px-3 py-2 text-sm bg-slate-50 
       if (!modalBanksContainer) return;
       modalBanksContainer.innerHTML = '';
       settingsDraft.bankAccounts.forEach((b, index) => {
-        const locked = (appData.bankAccounts || []).some(x => x.id === b.id);
+        // While setting up (no entries yet) the balance can be typed here; after that it needs Edit balance + password.
+        const locked = (appData.transactions || []).length > 0 && (appData.bankAccounts || []).some(x => x.id === b.id);
         const row = document.createElement('div');
         row.className = 'grid grid-cols-12 gap-2 items-center bg-slate-50 dark:bg-slate-800 p-2.5 rounded-xl border border-slate-200/80 dark:border-slate-700';
         row.innerHTML = `
@@ -7486,7 +7487,7 @@ Spotify 119 every month 12th ICICI" class="w-full px-3 py-2 text-sm bg-slate-50 
     }
 
     // Understands lists written as small blocks, e.g.
-    //   Type of expense: Food & Snacks / Original name: Kulfi (Rajesh) / Bank account name: ICICI Bank 3314 / Money: ₹120 / Date: 25/11/2026
+    //   Type of expense: Food & Snacks / Original name: Kulfi / Bank account name: My Bank 1234 / Money: ₹120 / Date: 25/11/2026
     function taBlockToLine(f) {
       const name = f['original name'] || f['type of expense'] || 'Expense';
       const money = f['money'] || '';
@@ -7542,7 +7543,7 @@ Spotify 119 every month 12th ICICI" class="w-full px-3 py-2 text-sm bg-slate-50 
       return lines;
     }
 
-    // Money that came IN ("received 1452 from Rashmi Kotak", "+500 cashback", "#credit"): logged as income, or as a Splitwise repayment
+    // Money that came IN ("received 1500 from Rahul", "+500 cashback", "#credit"): logged as income, or as a Splitwise repayment
     function taParseCredit(t, work, date, kindTag, accounts) {
       const kind = (kindTag === 'splitwise' || /splitwise|settle(?:d|ment)?|roommate/i.test(t)) ? 'splitwise' : 'income';
       let upiApp = '';

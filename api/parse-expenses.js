@@ -66,7 +66,7 @@ function buildPrompt(ctx) {
     '- The notes are either one expense per line, or small blocks of several lines (for example "Type of expense / Original name / Bank account name / Money / Date") separated by blank lines. Treat each line or each block as ONE expense. Notes can be English, Hindi or Hinglish ("kal" = yesterday, "aaj" = today).',
     '- Dates written like 30/11/2026 are day/month/year.',
     '- Money coming IN (a "+" amount, credited, received, refund, cashback, salary, someone sending or paying me back) is a CREDIT, not an expense. Add it to "expenses" with "credit":true. Set "creditKind":"splitwise" when it is a Splitwise settlement or a roommate/friend paying back a shared bill, otherwise "income". For a credit: description = who or what it came from, account = the BANK it was credited to (never a credit card), category = "Income", and leave out the split, take-back and paidByPerson fields.',
-    '- Bank names in the notes may carry extra words or the last digits of an account (for example "ICICI Bank 3314" or "Kotak Mahindra Bank 9464"). Match them to the closest account name from the list by bank name, ignoring the digits.',
+    '- Bank names in the notes may carry extra words or the last digits of an account (for example "My Bank 1234" or "HDFC Bank 5678"). Match them to the closest account name from the list by bank name, ignoring the digits.',
     '- A "Type of expense" line in the notes is only a hint. Choose the category from the allowed list.',
     '- Keep the JSON short: leave out any field that is null, empty or false.',
     '- amount is a plain number in rupees (2k = 2000, 1,200 = 1200). NEVER guess an amount: if a line has no clear amount, put the original line text in "unreadable" instead.',
